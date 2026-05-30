@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>エアコン電話対応ナビ</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: #f0f4f8;
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px;
+}
+.container {
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.1);
+  width: 100%;
+  max-width: 620px;
+  overflow: hidden;
+}
+.header {
+  background: linear-gradient(135deg, #1F4E79, #2E75B6);
+  color: white;
+  padding: 20px 24px;
+}
+.header h1 { font-size: 17px; font-weight: 700; margin-bottom: 3px; }
+.header p { font-size: 12px; opacity: 0.8; }
+.progress-wrap {
+  padding: 14px 24px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e8eef4;
+}
+.progress-bar { display: flex; gap: 4px; }
+.step-dot {
+  flex: 1; height: 5px; border-radius: 3px;
+  background: #dde4ec; transition: background 0.3s;
+}
+.step-dot.active { background: #2E75B6; }
+.step-dot.done { background: #1F4E79; }
+.content { padding: 24px; }
+.step-label {
+  font-size: 11px; font-weight: 700; color: #2E75B6;
+  letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px;
+}
+.question {
+  font-size: 17px; font-weight: 700; color: #1a2a3a;
+  margin-bottom: 18px; line-height: 1.4;
+}
+.choices { display: flex; flex-direction: column; gap: 9px; }
+.choice-btn {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 16px; border: 2px solid #dde4ec;
+  border-radius: 11px; background: white; cursor: pointer;
+  transition: all 0.18s; text-align: left; width: 100%;
+}
+.choice-btn:hover { border-color: #2E75B6; background: #f0f6ff; transform: translateX(3px); }
+.choice-btn.selected { border-color: #1F4E79; background: #EBF3FB; }
+.choice-icon { font-size: 20px; width: 32px; text-align: center; flex-shrink: 0; }
+.choice-text { font-size: 14px; color: #1a2a3a; font-weight: 600; }
+.choice-sub { font-size: 11px; color: #7a8a9a; margin-top: 2px; }
+.maker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.maker-btn {
+  padding: 14px 10px; border: 2px solid #dde4ec;
+  border-radius: 11px; background: white; cursor: pointer;
+  transition: all 0.18s; text-align: center;
+  font-size: 14px; font-weight: 600; color: #1a2a3a;
+}
+.maker-btn:hover { border-color: #2E75B6; background: #f0f6ff; }
+.maker-btn.selected { border-color: #1F4E79; background: #EBF3FB; color: #1F4E79; }
+.maker-icon { font-size: 22px; display: block; margin-bottom: 4px; }
+.errcode-scroll {
+  max-height: 380px; overflow-y: auto;
+  border: 1px solid #e8eef4; border-radius: 10px;
+  padding: 8px; background: #fafcff;
+}
+.nav { display: flex; gap: 10px; margin-top: 20px; }
+.btn-back {
+  padding: 11px 18px; border: 2px solid #dde4ec;
+  border-radius: 10px; background: white; color: #7a8a9a;
+  font-size: 13px; cursor: pointer; transition: all 0.2s; white-space: nowrap;
+}
+.btn-back:hover { border-color: #aaa; color: #444; }
+.btn-next {
+  flex: 1; padding: 11px 20px; border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1F4E79, #2E75B6);
+  color: white; font-size: 14px; font-weight: 700;
+  cursor: pointer; transition: opacity 0.2s;
+  opacity: 0.35; pointer-events: none;
+}
+.btn-next.enabled { opacity: 1; pointer-events: all; }
+.result { display: none; padding: 24px; }
+.result-title {
+  font-size: 15px; font-weight: 700; color: #1F4E79;
+  margin-bottom: 14px; padding-bottom: 10px;
+  border-bottom: 2px solid #EBF3FB;
+}
+.result-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 9px 0; border-bottom: 1px solid #f0f4f8; font-size: 13px;
+}
+.result-row-label { color: #7a8a9a; }
+.result-row-value { font-weight: 700; color: #1a2a3a; }
+.result-card { margin-top: 16px; border-radius: 12px; overflow: hidden; border: 1px solid #dde4ec; }
+.result-card-header {
+  background: linear-gradient(135deg, #1F4E79, #2E75B6);
+  color: white; padding: 12px 16px; font-size: 13px; font-weight: 700;
+}
+.result-card-body { padding: 14px 16px; }
+.result-card-item { display: flex; gap: 10px; margin-bottom: 10px; font-size: 13px; line-height: 1.5; }
+.result-card-item:last-child { margin-bottom: 0; }
+.result-card-tag {
+  background: #EBF3FB; color: #1F4E79; font-size: 11px; font-weight: 700;
+  padding: 2px 8px; border-radius: 4px; white-space: nowrap;
+  height: fit-content; margin-top: 1px;
+}
+.result-card-tag.warn { background: #FFF3E0; color: #b45000; }
+.result-card-tag.ok { background: #E8F5E9; color: #2e7d32; }
+.btn-reset {
+  margin-top: 18px; width: 100%; padding: 12px;
+  border: 2px solid #2E75B6; border-radius: 10px;
+  background: white; color: #2E75B6; font-size: 14px;
+  font-weight: 700; cursor: pointer; transition: all 0.2s;
+}
+.btn-reset:hover { background: #EBF3FB; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>🧊 エアコン電話対応ナビ</h1>
+    <p>選択肢を選んでお客様への案内内容を確認できます</p>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-bar" id="progress-bar"></div>
+  </div>
+  <div class="content" id="content">
+    <div class="step-label" id="step-label"></div>
+    <div class="question" id="question"></div>
+    <div id="choices-wrap"></div>
+    <div class="nav">
+      <button class="btn-back" id="btn-back" onclick="goBack()">← 戻る</button>
+      <button class="btn-next" id="btn-next" onclick="goNext()">次へ →</button>
+    </div>
+  </div>
+  <div class="result" id="result">
+    <div class="result-title">📋 お客様対応内容まとめ</div>
+    <div id="result-rows"></div>
+    <div class="result-card" id="result-card"></div>
+    <button class="btn-reset" onclick="reset()">🔄 最初からやり直す</button>
+  </div>
+</div>
+<script>
+
+const MAKERS = [
+  { id: "daikin",     label: "ダイキン",       icon: "🔵" },
+  { id: "panasonic",  label: "パナソニック",    icon: "🟦" },
+  { id: "hitachi",    label: "日立",           icon: "🔴" },
+  { id: "mitsubishi", label: "三菱電機",        icon: "🔶" },
+  { id: "toshiba",    label: "東芝",           icon: "⚪" },
+  { id: "sharp",      label: "シャープ",        icon: "🟡" },
+  { id: "fujitsu",    label: "富士通ゼネラル",  icon: "🟢" },
+  { id: "other",      label: "その他・不明",    icon: "❓" },
+];
+
+const ERROR_GUIDE = {
+  daikin: {
+    methods: [
+      {
+        title: "リモコンで確認する",
+        color: "#2E75B6",
+        steps: [
+          "室内機の「運転」ランプが点滅していることを確認する",
+          "リモコンをエアコンに向ける",
+          "「取消」「終了/取消」「メニュー」のいずれかのボタンを5秒長押しする",
+          "「ピー」と連続音が鳴った時に表示されているコードが該当コード",
+          "※「ピッ」「ピピッ」の場合はまだ確定していないのでボタンを繰り返し押す"
+        ]
+      },
+      {
+        title: "ボタンが分からない場合",
+        color: "#1F7A4A",
+        steps: [
+          "リモコンに「取消」「終了/取消」「メニュー」のどれがあるか確認してもらう",
+          "該当するボタンを5秒長押しで確認できる",
+          "それでも出ない場合はリモコン裏面の型番をお知らせいただく"
+        ]
+      }
+    ]
+  },
+  panasonic: {
+    methods: [
+      {
+        title: "リモコンで確認する",
+        color: "#2E75B6",
+        steps: [
+          "リモコンの「お知らせ」ボタンをエアコン本体に向けて押す",
+          "「ピピピピ…」と音が鳴りリモコンのディスプレイにエラーコードが表示される",
+          "表示されたコードをお客様に読み上げてもらう"
+        ]
+      },
+      {
+        title: "「お知らせ」ボタンがない場合",
+        color: "#1F7A4A",
+        steps: [
+          "室内機の「タイマー」ランプの点滅回数を数えてもらう",
+          "点滅回数がエラー番号に対応している",
+          "それでも不明な場合はリモコン裏面または室内機側面の型番をお知らせいただく"
+        ]
+      }
+    ]
+  },
+  hitachi: {
+    methods: [
+      {
+        title: "「音声おしえて」ボタンで確認する",
+        color: "#2E75B6",
+        steps: [
+          "リモコンに「音声おしえて」ボタンがあるか確認する",
+          "ボタンを押すとランプの点滅回数を音声で案内してくれる",
+          "案内された内容をお知らせいただく"
+        ]
+      },
+      {
+        title: "ボタンがない場合（ランプ点滅で確認）",
+        color: "#1F7A4A",
+        steps: [
+          "室内機の「運転」ランプと「タイマー」ランプの点滅回数をそれぞれ数えてもらう",
+          "「運転ランプ〇回・タイマーランプ〇回」の組み合わせでエラーが特定できる",
+          "点滅が繰り返される場合は1セット分を数える"
+        ]
+      }
+    ]
+  },
+  mitsubishi: {
+    methods: [
+      {
+        title: "リモコンで確認する",
+        color: "#2E75B6",
+        steps: [
+          "リモコンに「確認」ボタンがある場合は押す",
+          "ディスプレイにエラーコードが表示される",
+          "表示されたコードをお客様に読み上げてもらう"
+        ]
+      },
+      {
+        title: "「確認」ボタンがない場合（ランプ点滅で確認）",
+        color: "#1F7A4A",
+        steps: [
+          "室内機の「運転」ランプの点滅回数を数えてもらう",
+          "点滅回数がエラーコードの数字に対応（例：6回点滅→E6）",
+          "複数のランプが点滅している場合は各ランプの点滅回数をすべて数えてもらう"
+        ]
+      }
+    ]
+  },
+  toshiba: {
+    methods: [
+      {
+        title: "リモコンで確認する",
+        color: "#2E75B6",
+        steps: [
+          "リモコンの「点検」ボタンをつまようじなど細いもので押す",
+          "ディスプレイに「00」が表示される（エラーではない）",
+          "「おしえて」ボタンを繰り返し押していく",
+          "「ピーッ」と連続音が鳴った時に表示されているコードが該当コード"
+        ]
+      },
+      {
+        title: "ランプ点滅で確認する",
+        color: "#1F7A4A",
+        steps: [
+          "室内機の「運転」ランプの点滅回数を数えてもらう",
+          "「緑点滅＋赤点滅」の組み合わせでコードが判別できる",
+          "例：緑1回・赤1回→F01"
+        ]
+      }
+    ]
+  },
+  sharp: {
+    methods: [
+      {
+        title: "ランプ点滅で確認する",
+        color: "#2E75B6",
+        steps: [
+          "室内機の「運転」ランプと「タイマー」ランプの点滅回数をそれぞれ数えてもらう",
+          "2つのランプの点滅回数の組み合わせでエラーコードが特定できる",
+          "例：運転4回・タイマー4回→E4",
+          "点滅が繰り返される場合は1セット分を数える"
+        ]
+      },
+      {
+        title: "リモコンでコードが出ない場合",
+        color: "#1F7A4A",
+        steps: [
+          "リモコンのディスプレイに何か表示されていないか確認してもらう",
+          "表示がない場合はランプ点滅の組み合わせで特定する",
+          "機種・型番が分かれば対応方法をより詳しく案内できる"
+        ]
+      }
+    ]
+  },
+  fujitsu: {
+    methods: [
+      {
+        title: "リモコンで確認する",
+        color: "#2E75B6",
+        steps: [
+          "エアコンを停止させる",
+          "リモコン裏面の「点検」ボタンを細いもので押す",
+          "リモコンをエアコンに向けて十字キーの「▲（上）」を繰り返し押す",
+          "「ピピピピピッ」と音が変化した時に表示されているコードが該当コード",
+          "「▼（下）」を押すと前のエラーに戻れる"
+        ]
+      },
+      {
+        title: "ランプ点滅で確認する",
+        color: "#1F7A4A",
+        steps: [
+          "室内機の「運転（緑）」ランプと「タイマー（赤）」ランプの点滅回数をそれぞれ数えてもらう",
+          "2つのランプの点滅パターンの組み合わせでコードが判別できる",
+          "点滅が繰り返される場合は1セット分を数える"
+        ]
+      }
+    ]
+  },
+  other: {
+    methods: [
+      {
+        title: "リモコンで確認する",
+        color: "#2E75B6",
+        steps: [
+          "リモコンのディスプレイに表示されている記号・数字を確認してもらう",
+          "「確認」「お知らせ」「点検」「メニュー」などのボタンを探してもらう",
+          "表示されている内容をそのままお知らせいただく"
+        ]
+      },
+      {
+        title: "ランプ点滅で確認する",
+        color: "#1F7A4A",
+        steps: [
+          "室内機前面の各ランプの点滅回数をそれぞれ数えてもらう",
+          "点滅パターンをそのままお知らせいただく",
+          "型番が分かれば対応方法をより詳しく案内できる"
+        ]
+      }
+    ]
+  }
+};
+
+const ERROR_CODES = {
+  daikin: {
+    "U0": { cause: "冷媒不足（ガス漏れの可能性）", action: "ガス漏れ調査・補填が必要です", price: "5,500円〜（調査）＋ガス補填費用" },
+    "U2": { cause: "電源電圧異常・瞬時停電", action: "電源・ブレーカー確認。再発する場合は点検", price: "点検費 8,800円〜" },
+    "U4": { cause: "リモコンと室内機の通信異常", action: "リモコン電池交換または通信線点検", price: "点検費 8,800円〜" },
+    "U5": { cause: "リモコン受信部の異常", action: "リモコン・受信基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "A1": { cause: "室内機プリント基板の異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "A3": { cause: "ドレンポンプの異常・水漏れ検知", action: "ドレン配管の詰まり確認・ポンプ点検", price: "12,100円〜（薬剤洗浄）" },
+    "A5": { cause: "室内熱交換器の高温・凍結防止サーモ作動", action: "フィルター清掃・冷媒量確認", price: "点検費 8,800円〜" },
+    "A6": { cause: "室内ファンモーターの異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "A9": { cause: "電動膨張弁の異常", action: "膨張弁の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "AH": { cause: "室内熱交換器温度センサーの異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "C4": { cause: "熱交換器温度センサー異常（液管）", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "C9": { cause: "吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E1": { cause: "室外機プリント基板の異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E3": { cause: "高圧カットアウト（圧力異常）", action: "室外機周辺の風通し確認・冷媒圧力点検", price: "点検費 8,800円〜" },
+    "E4": { cause: "低圧カットアウト（冷媒不足）", action: "ガス漏れ調査・補填", price: "5,500円〜（調査）＋ガス補填費用" },
+    "E5": { cause: "圧縮機モーターの過電流保護", action: "圧縮機・電気系統の点検", price: "点検費 8,800円〜＋部品代" },
+    "E6": { cause: "圧縮機の異常（起動不良）", action: "圧縮機の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E7": { cause: "室外ファンモーターの異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E9": { cause: "電動膨張弁（室外）の異常", action: "膨張弁の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F3": { cause: "吐出管温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F6": { cause: "冷媒過充填または熱交換器汚れ", action: "冷媒量確認・クリーニング", price: "16,500円〜（クリーニング）" },
+    "H6": { cause: "室外ファン位置センサーの異常", action: "センサー・基板の点検", price: "点検費 8,800円〜＋部品代" },
+    "H9": { cause: "室外吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "J3": { cause: "吐出管温度センサー異常（室外）", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "J6": { cause: "熱交換器温度センサー異常（室外）", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "L3": { cause: "電装品ボックスの温度上昇", action: "電装品の点検・清掃・冷却確認", price: "点検費 8,800円〜" },
+    "L4": { cause: "放熱フィンの温度上昇", action: "フィン清掃・風通し確認", price: "点検費 8,800円〜" },
+    "L5": { cause: "直流過電流による圧縮機保護", action: "圧縮機・インバーター基板の点検", price: "点検費 8,800円〜＋部品代" },
+    "L8": { cause: "圧縮機過電流保護（直流）", action: "圧縮機・電源系統の点検", price: "点検費 8,800円〜＋部品代" },
+    "L9": { cause: "圧縮機起動不良", action: "圧縮機の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "LC": { cause: "室内外機の通信異常", action: "配線・基板の確認", price: "点検費 8,800円〜" }
+  },
+  panasonic: {
+    "H11": { cause: "室内外機の通信異常", action: "配線・基板の点検", price: "点検費 8,800円〜" },
+    "H14": { cause: "室内吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "H15": { cause: "圧縮機温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "H16": { cause: "室外電流センサー異常・コンプ過負荷", action: "圧縮機・電流センサーの点検", price: "点検費 8,800円〜＋部品代" },
+    "H19": { cause: "室内ファンモーターのロック", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "H23": { cause: "室内熱交換器温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "H27": { cause: "室外ガス管温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "H28": { cause: "室外液管温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "H30": { cause: "室外吐出管温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "H36": { cause: "室外熱交換器温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "H37": { cause: "室外吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F11": { cause: "四方弁の切換異常", action: "四方弁の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F17": { cause: "室内熱交換器の凍結", action: "フィルター清掃・冷媒量確認", price: "点検費 8,800円〜" },
+    "F23": { cause: "冷媒不足（ガス漏れ）", action: "ガス漏れ調査・補填", price: "5,500円〜（調査）＋ガス補填費用" },
+    "F90": { cause: "圧縮機保護（高圧異常）", action: "室外機の風通し・冷媒圧力確認", price: "点検費 8,800円〜" },
+    "F91": { cause: "冷媒系統の異常（高低圧異常）", action: "ガス漏れ調査・冷媒系統点検", price: "5,500円〜（調査）＋ガス補填費用" },
+    "F93": { cause: "圧縮機の異常（起動不良）", action: "圧縮機・インバーター基板の点検", price: "点検費 8,800円〜＋部品代" },
+    "F96": { cause: "インバーターフィンの過熱", action: "フィン清掃・風通し確認", price: "点検費 8,800円〜" },
+    "F97": { cause: "圧縮機の過熱保護", action: "冷媒量・圧縮機の点検", price: "点検費 8,800円〜＋部品代" },
+    "F99": { cause: "直流過電流保護", action: "インバーター基板・圧縮機の点検", price: "点検費 8,800円〜＋部品代" }
+  },
+  hitachi: {
+    "01": { cause: "室内吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "02": { cause: "室内ファンモーター異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "03": { cause: "室内熱交換器温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "04": { cause: "室内基板の異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "08": { cause: "室内ドレン水位異常（水漏れ）", action: "ドレン配管詰まり確認・ポンプ点検", price: "12,100円〜（薬剤洗浄）" },
+    "10": { cause: "室外機基板の異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "11": { cause: "室外機通信異常", action: "配線・基板の点検", price: "点検費 8,800円〜" },
+    "12": { cause: "室外吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "13": { cause: "室外熱交換器温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "14": { cause: "吐出管温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "15": { cause: "高圧カットアウト（圧力異常）", action: "室外機周辺確認・冷媒圧力点検", price: "点検費 8,800円〜" },
+    "16": { cause: "低圧カットアウト（冷媒不足）", action: "ガス漏れ調査・補填", price: "5,500円〜（調査）＋ガス補填費用" },
+    "17": { cause: "室外ファンモーター異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "18": { cause: "圧縮機過電流保護", action: "圧縮機・電源系統の点検", price: "点検費 8,800円〜＋部品代" },
+    "20": { cause: "冷媒圧力異常（ガス漏れ）", action: "ガス漏れ調査・補填", price: "5,500円〜（調査）＋ガス補填費用" },
+    "21": { cause: "四方弁切換異常", action: "四方弁の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "22": { cause: "圧縮機温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "23": { cause: "インバーター基板の過熱", action: "基板・冷却系統の点検", price: "点検費 8,800円〜＋部品代" },
+    "24": { cause: "電源電圧異常", action: "電源・ブレーカーの確認", price: "点検費 8,800円〜" },
+    "30": { cause: "リモコン通信異常", action: "リモコン電池・通信線の確認", price: "点検費 8,800円〜" }
+  },
+  mitsubishi: {
+    "E0": { cause: "リモコン通信異常", action: "リモコン電池・受信部の点検", price: "点検費 8,800円〜" },
+    "E1": { cause: "室内基板の異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E2": { cause: "室内吸込温度センサー異常（開放）", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E3": { cause: "室内吸込温度センサー異常（短絡）", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E4": { cause: "室内熱交換器センサー異常（開放）", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E5": { cause: "室内熱交換器センサー異常（短絡）", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E6": { cause: "室内ファンモーター異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E7": { cause: "室内ファンモーター速度異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E9": { cause: "ドレンポンプ異常（水漏れ）", action: "ドレン配管・ポンプの点検", price: "12,100円〜（薬剤洗浄）" },
+    "F3": { cause: "室外吐出管温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F4": { cause: "室外熱交換器センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "P2": { cause: "高圧保護（圧力スイッチ作動）", action: "室外機の風通し・冷媒圧力確認", price: "点検費 8,800円〜" },
+    "P4": { cause: "室内吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "P6": { cause: "冷媒不足（ガス漏れ）", action: "ガス漏れ調査・補填", price: "5,500円〜（調査）＋ガス補填費用" },
+    "P8": { cause: "冷媒管温度異常（過熱）", action: "冷媒量・配管の点検", price: "点検費 8,800円〜＋部品代" },
+    "U1": { cause: "室内外機通信異常", action: "配線・基板の点検", price: "点検費 8,800円〜" },
+    "U2": { cause: "室外基板の異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "UF": { cause: "ヒューズ切れ", action: "ヒューズ・電装品の点検", price: "点検費 8,800円〜＋部品代" }
+  },
+  toshiba: {
+    "F01": { cause: "室内吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F02": { cause: "室内熱交換器温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F03": { cause: "室外吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F04": { cause: "室外熱交換器温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F05": { cause: "吐出管温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F07": { cause: "室内ファンモーター異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F08": { cause: "室外ファンモーター異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "F10": { cause: "室内EEPROM異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "L01": { cause: "室内外機通信異常", action: "配線・基板の点検", price: "点検費 8,800円〜" },
+    "L02": { cause: "室内基板の異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "L03": { cause: "室外基板の異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "L06": { cause: "ドレン異常（水漏れ）", action: "ドレン配管・ポンプの点検", price: "12,100円〜（薬剤洗浄）" },
+    "L11": { cause: "高圧カットアウト", action: "室外機の風通し・冷媒圧力確認", price: "点検費 8,800円〜" },
+    "L12": { cause: "吐出管温度過熱保護", action: "冷媒量・配管の点検", price: "点検費 8,800円〜＋部品代" },
+    "L17": { cause: "四方弁切換異常", action: "四方弁の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "P01": { cause: "冷媒ガス不足（ガス漏れ）", action: "ガス漏れ調査・補填", price: "5,500円〜（調査）＋ガス補填費用" }
+  },
+  sharp: {
+    "E0": { cause: "室内吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E1": { cause: "室内熱交換器温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E2": { cause: "室外吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E3": { cause: "室外熱交換器温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E4": { cause: "室内ファンモーター異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E5": { cause: "室外ファンモーター異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E7": { cause: "室内基板の異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E9": { cause: "ドレン水位異常（水漏れ）", action: "ドレン配管・ポンプの点検", price: "12,100円〜（薬剤洗浄）" },
+    "F1": { cause: "室内外機通信異常", action: "配線・基板の点検", price: "点検費 8,800円〜" },
+    "F3": { cause: "室外機通信エラー", action: "配線・基板の点検", price: "点検費 8,800円〜" },
+    "H1": { cause: "高圧カットアウト（圧力異常）", action: "室外機の風通し・冷媒圧力確認", price: "点検費 8,800円〜" },
+    "H2": { cause: "低圧カットアウト（冷媒不足）", action: "ガス漏れ調査・補填", price: "5,500円〜（調査）＋ガス補填費用" },
+    "H3": { cause: "圧縮機過電流保護", action: "圧縮機・電源系統の点検", price: "点検費 8,800円〜＋部品代" },
+    "H4": { cause: "圧縮機起動不良", action: "圧縮機の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "L6": { cause: "冷媒ガス不足・漏れ", action: "ガス漏れ調査・補填", price: "5,500円〜（調査）＋ガス補填費用" }
+  },
+  fujitsu: {
+    "E:EE": { cause: "EEPROM（メモリ）異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:01": { cause: "室内吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:02": { cause: "室内熱交換器センサー異常（液管）", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:03": { cause: "室内熱交換器センサー異常（ガス管）", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:04": { cause: "室外吸込温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:05": { cause: "室外熱交換器センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:06": { cause: "吐出管温度センサー異常", action: "センサーの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:08": { cause: "室内ファンモーター異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:09": { cause: "室外ファンモーター異常", action: "ファンモーターの点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:10": { cause: "室内外機通信異常", action: "配線・基板の点検", price: "点検費 8,800円〜" },
+    "E:11": { cause: "室内基板の異常", action: "基板の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:14": { cause: "高圧カットアウト", action: "室外機の風通し・冷媒圧力確認", price: "点検費 8,800円〜" },
+    "E:15": { cause: "低圧カットアウト（冷媒不足）", action: "ガス漏れ調査・補填", price: "5,500円〜（調査）＋ガス補填費用" },
+    "E:16": { cause: "冷媒ガス漏れ検知", action: "ガス漏れ調査・補填", price: "5,500円〜（調査）＋ガス補填費用" },
+    "E:17": { cause: "圧縮機過電流保護", action: "圧縮機・電源系統の点検", price: "点検費 8,800円〜＋部品代" },
+    "E:20": { cause: "圧縮機起動不良", action: "圧縮機の点検・交換", price: "点検費 8,800円〜＋部品代" },
+    "E:22": { cause: "ドレン異常（水漏れ）", action: "ドレン配管・ポンプの点検", price: "12,100円〜（薬剤洗浄）" }
+  },
+  other: {}
+};
+
+const SYMPTOM_INFO = {
+  "冷えない・暖まらない": {
+    cause: "フィルター詰まり、冷媒ガス不足、コンプレッサー不良などが主な原因です。",
+    action: "まずフィルター清掃をお試しください。改善しない場合は訪問点検が必要です。",
+    price: "点検費 8,800円（壁掛け）〜 / ガス補填が必要な場合は別途"
+  },
+  "水漏れ": {
+    cause: "ドレン（排水）経路の詰まり、または結露の過多が原因のことが多いです。",
+    action: "水漏れ修理（薬剤洗浄）での対応となります。お掃除機能の有無で料金が変わります。",
+    price: "12,100円〜（機能なし） / 17,600円〜（お掃除機能付き）"
+  },
+  "異音がする": {
+    cause: "異物混入、ファン不良、コンプレッサーの劣化などが考えられます。",
+    action: "音の種類（ガリガリ・ピー・ブーン）と発生タイミングをご確認ください。訪問点検が必要です。",
+    price: "点検費 8,800円（壁掛け）〜 + 部品代"
+  },
+  "エラー表示・ランプ点滅": {
+    cause: "各種センサー異常、通信エラー、冷媒不足など多岐にわたります。",
+    action: "エラーコードを確認してください。次のステップでコードに応じた原因・対処をご案内します。",
+    price: "点検費 8,800円（壁掛け）〜 ※内容により異なります"
+  }
+};
+
+const STEPS = [
+  { id: "use",      label: "STEP 1", title: "ご用件をお聞かせください" },
+  { id: "maker",    label: "STEP 2", title: "エアコンのメーカーは？" },
+  { id: "symptom",  label: "STEP 3", title: "症状を教えてください" },
+  { id: "errguide", label: "STEP 4", title: "エラーコードの確認方法" },
+  { id: "errcode",  label: "STEP 5", title: "エラーコードを選択してください" },
+];
+
+let answers = { use: null, maker: null, symptom: null, errcode: "" };
+let stepHistory = [];
+let currentStepId = "use";
+
+function getStepFlow() {
+  const flow = ["use"];
+  if (answers.use === "修理") {
+    flow.push("maker");
+    if (answers.maker) {
+      flow.push("symptom");
+      if (answers.symptom) {
+        flow.push("errguide");
+        flow.push("errcode");
+      }
+    }
+  } else if (answers.use) {
+    flow.push("maker");
+  }
+  return flow;
+}
+
+function render() {
+  const step = STEPS.find(s => s.id === currentStepId);
+  document.getElementById('step-label').textContent = step.label;
+  document.getElementById('question').textContent = step.title;
+  document.getElementById('btn-back').style.display = stepHistory.length > 0 ? 'block' : 'none';
+  const isLast = isLastStep();
+  document.getElementById('btn-next').textContent = isLast ? '結果を見る ✓' : '次へ →';
+  renderChoices();
+  renderProgress();
+  updateNextBtn();
+}
+
+function renderChoices() {
+  const wrap = document.getElementById('choices-wrap');
+  wrap.innerHTML = '';
+
+  if (currentStepId === "use") {
+    const items = [
+      { icon: "🧹", text: "清掃・クリーニング", sub: "エアコン内部の洗浄" },
+      { icon: "🔧", text: "修理", sub: "故障・不具合の修理" },
+      { icon: "🆕", text: "新設・入替", sub: "新しいエアコンの取り付け" },
+      { icon: "💬", text: "その他・相談", sub: "上記に当てはまらない" },
+    ];
+    wrap.appendChild(makeChoices(items, answers.use, function(v) { answers.use = v; updateNextBtn(); }));
+
+  } else if (currentStepId === "maker") {
+    wrap.appendChild(makeMakerGrid());
+
+  } else if (currentStepId === "symptom") {
+    const items = [
+      { icon: "❄️", text: "冷えない・暖まらない", sub: "効きが悪い、温度が変わらない" },
+      { icon: "💧", text: "水漏れ", sub: "室内機から水が落ちてくる" },
+      { icon: "🔊", text: "異音がする", sub: "ガリガリ・ピー・ブーンなど" },
+      { icon: "⚠️", text: "エラー表示・ランプ点滅", sub: "エラーコードや異常ランプが出ている" },
+    ];
+    wrap.appendChild(makeChoices(items, answers.symptom, function(v) { answers.symptom = v; updateNextBtn(); }));
+
+  } else if (currentStepId === "errguide") {
+    const guide = ERROR_GUIDE[answers.maker] || ERROR_GUIDE.other;
+    var html = '<div style="display:flex;flex-direction:column;gap:12px;">';
+    guide.methods.forEach(function(method, mi) {
+      html += '<div style="border:2px solid ' + method.color + ';border-radius:12px;overflow:hidden;">';
+      html += '<div style="background:' + method.color + ';color:white;padding:10px 14px;font-size:13px;font-weight:700;">📋 方法' + (mi+1) + '：' + method.title + '</div>';
+      html += '<div style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;">';
+      method.steps.forEach(function(step, si) {
+        html += '<div style="display:flex;align-items:flex-start;gap:10px;">';
+        html += '<span style="background:' + method.color + ';color:white;border-radius:50%;width:22px;height:22px;min-width:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;margin-top:1px;">' + (si+1) + '</span>';
+        html += '<span style="font-size:13px;color:#1a2a3a;line-height:1.5;">' + step + '</span>';
+        html += '</div>';
+      });
+      html += '</div></div>';
+    });
+    html += '</div><p style="margin-top:12px;font-size:12px;color:#888;line-height:1.6;">✅ お客様にコードをご確認いただいたら「次へ」を押してください。</p>';
+    wrap.innerHTML = html;
+    document.getElementById('btn-next').classList.add('enabled');
+    return;
+
+  } else if (currentStepId === "errcode") {
+    const codes = ERROR_CODES[answers.maker] || {};
+    const codeList = Object.keys(codes);
+    const div = document.createElement('div');
+    div.className = 'choices errcode-scroll';
+    if (codeList.length === 0) {
+      div.innerHTML = '<p style="font-size:13px;color:#888;padding:10px;">このメーカーのコードデータはありません。技術担当へエスカレーションしてください。</p>';
+    } else {
+      codeList.forEach(function(code) {
+        const info = codes[code];
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn' + (answers.errcode === code ? ' selected' : '');
+        btn.innerHTML = '<span class="choice-icon" style="font-size:13px;font-weight:700;color:#1F4E79;width:48px;flex-shrink:0;">' + code + '</span><div><div class="choice-text">' + info.cause + '</div><div class="choice-sub">' + info.price + '</div></div>';
+        btn.onclick = function() {
+          answers.errcode = code;
+          div.querySelectorAll('.choice-btn').forEach(function(b) { b.classList.remove('selected'); });
+          btn.classList.add('selected');
+          updateNextBtn();
+        };
+        div.appendChild(btn);
+      });
+    }
+    wrap.appendChild(div);
+    updateNextBtn();
+    return;
+  }
+}
+
+function makeChoices(items, current, onSelect) {
+  const div = document.createElement('div');
+  div.className = 'choices';
+  items.forEach(function(item) {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn' + (current === item.text ? ' selected' : '');
+    btn.innerHTML = '<span class="choice-icon">' + item.icon + '</span><div><div class="choice-text">' + item.text + '</div><div class="choice-sub">' + item.sub + '</div></div>';
+    btn.onclick = function() {
+      onSelect(item.text);
+      div.querySelectorAll('.choice-btn').forEach(function(b) { b.classList.remove('selected'); });
+      btn.classList.add('selected');
+      updateNextBtn();
+    };
+    div.appendChild(btn);
+  });
+  return div;
+}
+
+function makeMakerGrid() {
+  const div = document.createElement('div');
+  div.className = 'maker-grid';
+  MAKERS.forEach(function(m) {
+    const btn = document.createElement('button');
+    btn.className = 'maker-btn' + (answers.maker === m.id ? ' selected' : '');
+    btn.innerHTML = '<span class="maker-icon">' + m.icon + '</span>' + m.label;
+    btn.onclick = function() {
+      answers.maker = m.id;
+      div.querySelectorAll('.maker-btn').forEach(function(b) { b.classList.remove('selected'); });
+      btn.classList.add('selected');
+      updateNextBtn();
+    };
+    div.appendChild(btn);
+  });
+  return div;
+}
+
+function renderProgress() {
+  const flow = getStepFlow();
+  const bar = document.getElementById('progress-bar');
+  bar.innerHTML = '';
+  const curIdx = flow.indexOf(currentStepId);
+  flow.forEach(function(sid, idx) {
+    const dot = document.createElement('div');
+    dot.className = 'step-dot' + (idx < curIdx ? ' done' : idx === curIdx ? ' active' : '');
+    bar.appendChild(dot);
+  });
+}
+
+function updateNextBtn() {
+  const btn = document.getElementById('btn-next');
+  let enabled = false;
+  if (currentStepId === 'use') enabled = !!answers.use;
+  else if (currentStepId === 'maker') enabled = !!answers.maker;
+  else if (currentStepId === 'symptom') enabled = !!answers.symptom;
+  else if (currentStepId === 'errguide') enabled = true;
+  else if (currentStepId === 'errcode') enabled = answers.errcode.length > 0;
+  if (enabled) {
+    btn.classList.add('enabled');
+  } else {
+    btn.classList.remove('enabled');
+  }
+}
+
+function isLastStep() {
+  const flow = getStepFlow();
+  return flow[flow.length - 1] === currentStepId;
+}
+
+function goNext() {
+  const flow = getStepFlow();
+  const curIdx = flow.indexOf(currentStepId);
+  if (isLastStep()) { showResult(); return; }
+  stepHistory.push(currentStepId);
+  currentStepId = flow[curIdx + 1];
+  if (currentStepId === 'errcode') { answers.errcode = ""; }
+  render();
+}
+
+function goBack() {
+  if (stepHistory.length === 0) return;
+  currentStepId = stepHistory.pop();
+  render();
+}
+
+function reset() {
+  answers = { use: null, maker: null, symptom: null, errcode: "" };
+  stepHistory = [];
+  currentStepId = "use";
+  document.getElementById('content').style.display = 'block';
+  document.getElementById('result').style.display = 'none';
+  render();
+}
+
+function showResult() {
+  document.getElementById('content').style.display = 'none';
+  document.getElementById('result').style.display = 'block';
+  const makerLabel = MAKERS.find(function(m) { return m.id === answers.maker; });
+  const rows = [];
+  rows.push({ label: "ご用件", value: answers.use });
+  if (answers.maker) rows.push({ label: "メーカー", value: makerLabel ? makerLabel.label : answers.maker });
+  if (answers.symptom) rows.push({ label: "症状", value: answers.symptom });
+  if (answers.errcode) rows.push({ label: "エラーコード", value: answers.errcode });
+  document.getElementById('result-rows').innerHTML = rows.map(function(r) {
+    return '<div class="result-row"><span class="result-row-label">' + r.label + '</span><span class="result-row-value">' + r.value + '</span></div>';
+  }).join('');
+
+  const card = document.getElementById('result-card');
+  let cardHTML = '';
+
+  if (answers.use === "修理" && answers.errcode) {
+    const codes = ERROR_CODES[answers.maker] || {};
+    const code = codes[answers.errcode];
+    const info = SYMPTOM_INFO[answers.symptom];
+    if (info) {
+      cardHTML += '<div class="result-card-header">🔧 症状「' + answers.symptom + '」の対応案内</div><div class="result-card-body"><div class="result-card-item"><span class="result-card-tag">原因</span><span>' + info.cause + '</span></div><div class="result-card-item"><span class="result-card-tag ok">対応</span><span>' + info.action + '</span></div><div class="result-card-item"><span class="result-card-tag warn">料金目安</span><span>' + info.price + '</span></div></div>';
+    }
+    if (code) {
+      cardHTML += '<div class="result-card-header" style="margin-top:10px">⚠️ エラーコード「' + answers.errcode + '」の診断結果</div><div class="result-card-body"><div class="result-card-item"><span class="result-card-tag">原因</span><span>' + code.cause + '</span></div><div class="result-card-item"><span class="result-card-tag ok">対応</span><span>' + code.action + '</span></div><div class="result-card-item"><span class="result-card-tag warn">料金目安</span><span>' + code.price + '</span></div></div>';
+    } else {
+      cardHTML += '<div class="result-card-header" style="margin-top:10px">⚠️ エラーコード「' + answers.errcode + '」</div><div class="result-card-body"><div class="result-card-item"><span class="result-card-tag">対応</span><span>このコードはデータベースに見つかりませんでした。技術担当へ確認・エスカレーションしてください。</span></div></div>';
+    }
+  } else if (answers.use === "修理" && answers.symptom) {
+    const info = SYMPTOM_INFO[answers.symptom];
+    if (info) {
+      cardHTML = '<div class="result-card-header">🔧 症状「' + answers.symptom + '」の対応案内</div><div class="result-card-body"><div class="result-card-item"><span class="result-card-tag">原因</span><span>' + info.cause + '</span></div><div class="result-card-item"><span class="result-card-tag ok">対応</span><span>' + info.action + '</span></div><div class="result-card-item"><span class="result-card-tag warn">料金目安</span><span>' + info.price + '</span></div></div>';
+    }
+  } else if (answers.use === "清掃・クリーニング") {
+    cardHTML = '<div class="result-card-header">🧹 エアコンクリーニング 案内内容</div><div class="result-card-body"><div class="result-card-item"><span class="result-card-tag ok">確認事項</span><span>お掃除機能の有無・天カセかどうかをご確認ください。</span></div><div class="result-card-item"><span class="result-card-tag warn">料金目安</span><span>ノーマル 16,500円〜 ／ お掃除機能付き 33,000円〜 ／ 天カセ 38,500円</span></div><div class="result-card-item"><span class="result-card-tag">次のアクション</span><span>ご希望日時をお伺いして予約確定へ。</span></div></div>';
+  } else if (answers.use === "新設・入替") {
+    cardHTML = '<div class="result-card-header">🆕 新設・入替工事 案内内容</div><div class="result-card-body"><div class="result-card-item"><span class="result-card-tag ok">確認事項</span><span>設置場所・階数・既存機の有無・壁材をご確認ください。</span></div><div class="result-card-item"><span class="result-card-tag warn">料金目安</span><span>標準取り付け工事 19,800円〜（別途部材費・難所作業費が発生する場合あり）</span></div><div class="result-card-item"><span class="result-card-tag">次のアクション</span><span>現地確認のため訪問日時をご予約ください。</span></div></div>';
+  } else {
+    cardHTML = '<div class="result-card-header">💬 対応内容</div><div class="result-card-body"><div class="result-card-item"><span class="result-card-tag">次のアクション</span><span>詳細をヒアリングの上、担当へエスカレーションしてください。</span></div></div>';
+  }
+  card.innerHTML = cardHTML;
+}
+
+render();
+-e 
+</script>
+</body>
+</html>
